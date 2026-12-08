@@ -15,11 +15,15 @@ type Article = {
   category: string;
   summary: string;
   author: string;
-  publishedAt: string;
+  publishedAt: string | null;
 };
 
 const trainingRequestUrl =
   "https://wa.me/233243919417?text=Hi%20EPI%2C%20I%E2%80%99d%20like%20to%20request%20training%20for%20my%20group.%20Please%20share%20the%20details.";
+
+function publicationYear(date: Article["publishedAt"]) {
+  return date ? new Date(date).getFullYear() : NaN;
+}
 
 function EventCard({ event }: { event: FeaturedEvent }) {
   return (
@@ -73,7 +77,7 @@ function ArticleCard({
   article: Article;
   showSummary: boolean;
 }) {
-  const date = new Date(article.publishedAt);
+  const date = article.publishedAt ? new Date(article.publishedAt) : null;
   return (
     <article className="min-w-0 rounded-2xl border border-[#e1e8df] bg-[#f8faf6] shadow-sm">
       <Link
@@ -99,9 +103,9 @@ function ArticleCard({
             <span className="max-w-full rounded-full bg-[#155421] px-2.5 py-1 text-xs font-bold break-words text-white">
               {article.category}
             </span>
-            {article.publishedAt && !Number.isNaN(date.getTime()) && (
+            {date && !Number.isNaN(date.getTime()) && (
               <time
-                dateTime={article.publishedAt}
+                dateTime={article.publishedAt ?? undefined}
                 className="inline-flex items-center gap-1.5 text-[13px] text-[#344b3b]"
               >
                 <i className="ri-calendar-line" aria-hidden="true" />
@@ -137,6 +141,7 @@ export default function NewsListing() {
   const [eventsStatus, setEventsStatus] = useState<
     "loading" | "ready" | "error"
   >("loading");
+  const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [author, setAuthor] = useState("");
   const [year, setYear] = useState("");
@@ -247,26 +252,43 @@ export default function NewsListing() {
   const years = useMemo(
     () =>
       [
-        ...new Set(articles.map((a) => new Date(a.publishedAt).getFullYear())),
+        ...new Set(
+          articles
+            .map((article) => publicationYear(article.publishedAt))
+            .filter(Number.isFinite),
+        ),
       ].sort((a, b) => b - a),
     [articles],
   );
+  const query = search.trim().toLowerCase();
+  const matchingEvents = query
+    ? upcomingEvents.filter(({ title, place, audience }) =>
+        [title, place, audience].some((field) =>
+          field?.toLowerCase().includes(query),
+        ),
+      )
+    : upcomingEvents;
   const filtered = articles.filter(
-    (a) =>
-      (!category || a.category === category) &&
-      (!author || a.author === author) &&
-      (!year || new Date(a.publishedAt).getFullYear() === Number(year)),
+    (article) =>
+      (!category || article.category === category) &&
+      (!author || article.author === author) &&
+      (!year || publicationYear(article.publishedAt) === Number(year)) &&
+      (!query ||
+        [article.title, article.summary, article.category, article.author].some(
+          (field) => field?.toLowerCase().includes(query),
+        )),
   );
   const pageSize = 3;
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const visible = showAll
     ? filtered
-    : articles.slice((page - 1) * pageSize, page * pageSize);
-  const announcements = articles.filter(({ category }) =>
-    /\bannouncements?\b/i.test(category),
-  );
+    : filtered.slice((page - 1) * pageSize, page * pageSize);
   function toggleAllStories() {
     setShowAll((value) => !value);
+    setPage(1);
+  }
+  function clearFilters() {
+    setSearch("");
     setCategory("");
     setAuthor("");
     setYear("");
@@ -275,6 +297,30 @@ export default function NewsListing() {
   return (
     <div className="editorial-page">
       <NewsHero event={upcomingEvents[0]} />
+      <div
+        className="editorial-width pt-8 md:pt-10"
+        role="search"
+        aria-label="News and events"
+      >
+        <label className="grid max-w-lg gap-2 text-sm font-bold text-[#174327]">
+          Search news and events
+          <span className="relative">
+            <i
+              className="ri-search-line pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-lg"
+              aria-hidden="true"
+            />
+            <input
+              className="min-h-12 w-full rounded-lg border border-[#cfd8d1] bg-white py-2 pr-4 pl-11 font-normal text-[#202923]"
+              type="search"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+            />
+          </span>
+        </label>
+      </div>
       <section
         className="editorial-width pt-8 pb-10 md:pt-10 md:pb-12"
         id="latest-news"
@@ -396,45 +442,50 @@ export default function NewsListing() {
           </div>
         ) : (
           <>
-            {showAll && (
-              <div
-                className="mb-6 grid grid-cols-3 gap-4 rounded-2xl bg-[#f1f6ed] p-4 max-[600px]:grid-cols-1 max-[600px]:gap-3"
-                aria-label="Filter stories"
-              >
-                {(
+            <div
+              className="mb-6 grid grid-cols-3 gap-4 rounded-2xl bg-[#f1f6ed] p-4 max-[600px]:grid-cols-1 max-[600px]:gap-3"
+              role="group"
+              aria-label="Filter stories"
+            >
+              {(
+                [
                   [
-                    [
-                      "Category",
-                      "All categories",
-                      category,
-                      setCategory,
-                      categories,
-                    ],
-                    ["Author", "All authors", author, setAuthor, authors],
-                    ["Year", "All years", year, setYear, years.map(String)],
-                  ] as const
-                ).map(([label, placeholder, value, setter, options]) => (
-                  <label
-                    className="grid gap-[7px] text-xs font-semibold text-[#626c65]"
-                    key={label}
-                  >
-                    <span>{label}</span>
-                    <select
-                      className="min-h-12 w-full appearance-none rounded-[2px] border border-[#cfd8d1] bg-white bg-[url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2214%22 height=%2214%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23202923%22 stroke-width=%222%22%3E%3Cpath d=%22m6 9 6 6 6-6%22/%3E%3C/svg%3E')] bg-[position:right_14px_center] bg-no-repeat px-[14px] pr-[42px] text-sm text-[#202923]"
-                      value={value}
-                      onChange={(event) => setter(event.target.value)}
-                    >
-                      <option value="">{placeholder}</option>
-                      {options.map((item) => (
-                        <option key={item} value={item}>
-                          {item}
-                        </option>
-                      ))}
-                    </select>
+                    "Category",
+                    "All categories",
+                    category,
+                    setCategory,
+                    categories,
+                  ],
+                  ["Author", "All authors", author, setAuthor, authors],
+                  ["Year", "All years", year, setYear, years.map(String)],
+                ] as const
+              ).map(([label, placeholder, value, setter, options]) => (
+                <div
+                  className="grid gap-[7px] text-xs font-semibold text-[#626c65]"
+                  key={label}
+                >
+                  <label htmlFor={`news-filter-${label.toLowerCase()}`}>
+                    {label}
                   </label>
-                ))}
-              </div>
-            )}
+                  <select
+                    id={`news-filter-${label.toLowerCase()}`}
+                    className="min-h-12 w-full appearance-none rounded-[2px] border border-[#cfd8d1] bg-white bg-[url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2214%22 height=%2214%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23202923%22 stroke-width=%222%22%3E%3Cpath d=%22m6 9 6 6 6-6%22/%3E%3C/svg%3E')] bg-[position:right_14px_center] bg-no-repeat px-[14px] pr-[42px] text-sm text-[#202923]"
+                    value={value}
+                    onChange={(event) => {
+                      setter(event.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">{placeholder}</option>
+                    {options.map((item) => (
+                      <option key={item} value={item}>
+                        {item}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+            </div>
             {filtered.length === 0 ? (
               <div className="grid min-h-[250px] justify-items-center px-5 py-[60px] text-center text-[#748078]">
                 <i className="ri-filter-3-line mb-[14px] text-[30px] text-[#386347]" />
@@ -445,13 +496,9 @@ export default function NewsListing() {
                   Choose different filters to see more stories.
                 </p>
                 <button
+                  type="button"
                   className="mt-4 text-xs font-bold text-[#386347] underline underline-offset-4"
-                  onClick={() => {
-                    setCategory("");
-                    setAuthor("");
-                    setYear("");
-                    setPage(1);
-                  }}
+                  onClick={clearFilters}
                 >
                   Clear filters
                 </button>
@@ -576,12 +623,19 @@ export default function NewsListing() {
               <i className="ri-whatsapp-line" aria-hidden="true" />
             </a>
           </div>
-        ) : upcomingEvents.length ? (
+        ) : matchingEvents.length ? (
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-3">
-            {upcomingEvents.map((event) => (
+            {matchingEvents.map((event) => (
               <EventCard key={event.id} event={event} />
             ))}
           </div>
+        ) : upcomingEvents.length ? (
+          <p
+            className="rounded-xl border border-[#dce5de] bg-[#f7faf7] p-5"
+            role="status"
+          >
+            No upcoming events match your search.
+          </p>
         ) : (
           <div className="flex items-center justify-between gap-6 overflow-hidden rounded-xl border border-[#dce5de] bg-[#f7faf7] px-[30px] py-[26px] max-[767px]:items-start max-[767px]:flex-col max-[767px]:p-[22px]">
             <div>
@@ -603,41 +657,6 @@ export default function NewsListing() {
           </div>
         )}
       </section>
-      {announcements.length > 0 ? (
-        <section
-          id="announcements"
-          aria-labelledby="announcements-heading"
-          className="editorial-width pb-10 md:pb-12"
-        >
-          <div className="rounded-2xl border border-[#e4ebe0] bg-[#f6f8f4] p-5 md:p-6">
-            <h2
-              id="announcements-heading"
-              className="flex items-center gap-3 !text-2xl"
-            >
-              <i
-                className="ri-megaphone-line text-[#226732]"
-                aria-hidden="true"
-              />
-              Announcements
-            </h2>
-            <ul className="mt-3 divide-y divide-[#dce5de]">
-              {announcements.map((article) => (
-                <li key={article.id}>
-                  <Link
-                    href={`/news/${article.slug}`}
-                    className="inline-flex min-h-11 items-center gap-2 py-2 font-bold text-[#155421] hover:underline"
-                  >
-                    {article.title}
-                    <i className="ri-arrow-right-line" aria-hidden="true" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-      ) : (
-        <div id="announcements" />
-      )}
       <NewsConnections />
     </div>
   );

@@ -3,35 +3,18 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/src/auth/AuthProvider";
-import eggs from "../../assets/shop/eggs.jpg";
-import maone from "../../assets/shop/maone.jpg";
-import matwo from "../../assets/shop/corn.jpg";
-import sograin from "../../assets/shop/sog.jpg";
-import cow from "../../assets/shop/newbeans.jpg";
-import rice from "../../assets/shop/rice.jpg";
-import nut from "../../assets/shop/gnut.jpg";
-import compost from "../../assets/shop/com.jpg";
-import sprint from "../../assets/shop/sprint.jpg";
 import Swal from "sweetalert2";
-import Image, { type StaticImageData } from "next/image";
+import Image from "next/image";
+import { apiRequest } from "@/src/lib/api";
+import {
+  catalogUpdatedEvent,
+  legacyProductId,
+  productCategories,
+  productTextFields,
+  type Product,
+} from "@/src/shop/products";
 
-interface Product {
-  id: number;
-  name: string;
-  image: StaticImageData;
-  category: string;
-  isPreOrder: boolean;
-  crop?: string;
-  days?: string;
-  color?: string;
-  color2?: string;
-  potential?: string;
-  des?: string;
-  price?: number;
-  price2?: number;
-  price3?: number;
-  price4?: number;
-}
+type CartSelection = { id: string; quantity: number };
 
 interface CartItem extends Product {
   quantity: number;
@@ -61,97 +44,42 @@ declare global {
   }
 }
 
-const productsData: Product[] = [
-  {
-    id: 7,
-    name: "Maize (Grains)",
-    color: " Yellow",
-    price2: 350,
-    image: maone,
-    category: "grain",
-    isPreOrder: true,
-  },
+function paymentReference() {
+  return "ref_" + Math.floor(Math.random() * 1000000000 + 1);
+}
 
-  {
-    id: 8,
-    name: "Maize (Grains)",
-    color: " White",
-    price2: 350,
-    image: matwo,
-    category: "grain",
-    isPreOrder: true,
-  },
+function guestEmail() {
+  return `guest_${Date.now()}@noemail.com`;
+}
 
-  {
-    id: 9,
-    name: "Soyabean (Grains)",
-    price2: 350,
-    image: sograin,
-    category: "grain",
-    isPreOrder: true,
-  },
-
-  {
-    id: 10,
-    name: "Cowpea (Grains)",
-    price2: 1000,
-    image: cow,
-    category: "grain",
-    isPreOrder: true,
-  },
-
-  {
-    id: 11,
-    name: "Rice (Parboiled)",
-    price2: 360,
-    image: rice,
-    category: "grain",
-    isPreOrder: true,
-  },
-
-  {
-    id: 12,
-    name: "Groundnut (Grains)",
-    price2: 650,
-    image: nut,
-    category: "grain",
-    isPreOrder: true,
-  },
-
-  {
-    id: 13,
-    name: "Compost",
-    price2: 70,
-    image: compost,
-    category: "poultry products",
-    isPreOrder: true,
-  },
-
-  {
-    id: 14,
-    name: "Crate of Eggs (Unsorted)",
-    price4: 57,
-    image: eggs,
-    category: "poultry products",
-    isPreOrder: true,
-  },
-
-  {
-    id: 15,
-    name: "Spent Layer (For meat)",
-    price3: 80,
-    image: sprint,
-    category: "poultry products",
-    isPreOrder: true,
-  },
-];
+function restoreCart(value: unknown): CartSelection[] {
+  if (!Array.isArray(value)) return [];
+  const selections = new Map<string, CartSelection>();
+  for (const item of value) {
+    if (!item || typeof item !== "object" || item.category === "seeds")
+      continue;
+    const id = typeof item.id === "number" ? legacyProductId(item.id) : item.id;
+    if (
+      typeof id === "string" &&
+      /^[a-f0-9]{24}$/.test(id) &&
+      Number.isSafeInteger(item.quantity) &&
+      item.quantity > 0
+    ) {
+      selections.set(id, { id, quantity: item.quantity });
+    }
+  }
+  return [...selections.values()];
+}
 
 const ShopItems = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, isLoading: isAuthLoading } = useAuth();
   const hasResumedIntent = useRef(false);
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [selections, setSelections] = useState<CartSelection[]>([]);
+  const [products, setProducts] = useState<Product[] | null>(null);
+  const [catalogError, setCatalogError] = useState("");
+  const [catalogVersion, setCatalogVersion] = useState(0);
   const [hasLoadedCart, setHasLoadedCart] = useState(false);
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
@@ -161,50 +89,99 @@ const ShopItems = () => {
   const [phone, setPhone] = useState("");
 
   useEffect(() => {
-    const savedCart = localStorage.getItem("grainCart");
-    let restoredCart: CartItem[] = [];
-    if (savedCart) {
-      try {
-        const parsed: unknown = JSON.parse(savedCart);
-        if (Array.isArray(parsed)) {
-          restoredCart = parsed.filter(
-            (item): item is CartItem =>
-              typeof item === "object" &&
-              item !== null &&
-              "category" in item &&
-              item.category !== "seeds" &&
-              "quantity" in item &&
-              typeof item.quantity === "number",
-          );
-        }
-      } catch {
-        localStorage.removeItem("grainCart");
-      }
+    let restoredCart: CartSelection[] = [];
+    try {
+      restoredCart = restoreCart(
+        JSON.parse(localStorage.getItem("grainCart") ?? "[]"),
+      );
+    } catch {
+      // An unreadable saved cart starts empty.
     }
     queueMicrotask(() => {
-      setCart(restoredCart);
+      setSelections(restoredCart);
       setHasLoadedCart(true);
     });
   }, []);
 
   useEffect(() => {
-    if (hasLoadedCart) localStorage.setItem("grainCart", JSON.stringify(cart));
-  }, [cart, hasLoadedCart]);
+    if (!hasLoadedCart) return;
+    try {
+      localStorage.setItem("grainCart", JSON.stringify(selections));
+    } catch {
+      // Cart remains usable when storage is unavailable.
+    }
+  }, [selections, hasLoadedCart]);
+
+  useEffect(() => {
+    let controller: AbortController | undefined;
+
+    async function loadProducts() {
+      controller?.abort();
+      const request = new AbortController();
+      controller = request;
+      try {
+        const result = await apiRequest<{ products: Product[] }>(
+          "/api/products",
+          {
+            signal: request.signal,
+          },
+        );
+        if (request.signal.aborted) return;
+        setProducts(result.products);
+        setCatalogError("");
+        const orderableIds = new Set(
+          result.products
+            .filter((product) => product.availability !== "out-of-stock")
+            .map((product) => product.id),
+        );
+        setSelections((current) => {
+          const available = current.filter(({ id }) => orderableIds.has(id));
+          return available.length === current.length ? current : available;
+        });
+      } catch (error) {
+        if (request.signal.aborted) return;
+        setCatalogError(
+          error instanceof Error ? error.message : "Could not load products.",
+        );
+      }
+    }
+
+    function onStorage(event: StorageEvent) {
+      if (event.key === catalogUpdatedEvent) void loadProducts();
+    }
+
+    void loadProducts();
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("focus", loadProducts);
+    return () => {
+      controller?.abort();
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("focus", loadProducts);
+    };
+  }, [catalogVersion]);
+
+  const cart: CartItem[] = selections.flatMap(({ id, quantity }) => {
+    const product = products?.find((item) => item.id === id);
+    return product && product.availability !== "out-of-stock"
+      ? [{ ...product, quantity }]
+      : [];
+  });
 
   useEffect(() => {
     if (isAuthLoading || !user || !hasLoadedCart || hasResumedIntent.current)
       return;
     const intent = searchParams.get("intent");
-    if (intent === "add-to-cart") {
-      const productId = Number(searchParams.get("product"));
-      const product = productsData.find((item) => item.id === productId);
-      if (product) {
-        hasResumedIntent.current = true;
-        queueMicrotask(() => {
-          setCart((currentCart) =>
-            currentCart.some((item) => item.id === product.id)
-              ? currentCart
-              : [...currentCart, { ...product, quantity: 1 }],
+    if (intent === "add-to-cart" && products) {
+      const requestedId = searchParams.get("product") ?? "";
+      const productId = legacyProductId(Number(requestedId)) || requestedId;
+      const product = products.find((item) => item.id === productId);
+      hasResumedIntent.current = true;
+      queueMicrotask(() => {
+        if (product && product.availability !== "out-of-stock") {
+          setSelections((current) =>
+            current.some((item) => item.id === product.id)
+              ? current
+              : [...current, { id: product.id, quantity: 1 }],
           );
           void Swal.fire({
             icon: "success",
@@ -212,9 +189,14 @@ const ShopItems = () => {
             showConfirmButton: false,
             text: `${product.name} is added to cart`,
           });
-          router.replace("/shop", { scroll: false });
-        });
-      }
+        } else {
+          void Swal.fire({
+            icon: "warning",
+            text: "This product is no longer available to order.",
+          });
+        }
+        router.replace("/shop", { scroll: false });
+      });
     } else if (intent === "checkout") {
       hasResumedIntent.current = true;
       queueMicrotask(() => {
@@ -222,69 +204,61 @@ const ShopItems = () => {
         router.replace("/shop", { scroll: false });
       });
     }
-  }, [hasLoadedCart, isAuthLoading, router, searchParams, user]);
+  }, [hasLoadedCart, isAuthLoading, products, router, searchParams, user]);
 
-  const filteredProducts = productsData.filter((product) => {
+  const filteredProducts = (products ?? []).filter((product) => {
     const matchesSearch = product.name
       .toLowerCase()
       .includes(search.toLowerCase());
     const matchesCategory =
-      selectedCategory === "All" ||
-      product.category.toLowerCase() === selectedCategory.toLowerCase();
+      selectedCategory === "All" || product.category === selectedCategory;
     return matchesSearch && matchesCategory;
   });
 
   const handleAddOrRemove = (product: Product) => {
-    if (isAuthLoading) return;
+    if (isAuthLoading || product.availability === "out-of-stock") return;
     if (!user) {
       const returnTo = `/shop?intent=add-to-cart&product=${product.id}`;
       router.push(`/login?returnTo=${encodeURIComponent(returnTo)}`);
       return;
     }
-    const exists = cart.find((item) => item.id === product.id);
-    if (exists) {
-      setCart(cart.filter((item) => item.id !== product.id));
-      Swal.fire({
-        icon: "warning",
-        timer: 2000,
-        showConfirmButton: false,
-        text: `${product.name} is removed from cart`,
-      });
-    } else {
-      setCart([...cart, { ...product, quantity: 1 }]);
-      Swal.fire({
-        icon: "success",
-        timer: 2000,
-        showConfirmButton: false,
-        text: `${product.name} is added to cart`,
-      });
-    }
-  };
-
-  const handleIncrease = (id: number) => {
-    const updatedCart = cart.map((item) =>
-      item.id === id ? { ...item, quantity: item.quantity + 1 } : item,
+    const exists = selections.some((item) => item.id === product.id);
+    setSelections((current) =>
+      exists
+        ? current.filter((item) => item.id !== product.id)
+        : [...current, { id: product.id, quantity: 1 }],
     );
-    setCart(updatedCart);
+    void Swal.fire({
+      icon: exists ? "warning" : "success",
+      timer: 2000,
+      showConfirmButton: false,
+      text: `${product.name} is ${exists ? "removed from" : "added to"} cart`,
+    });
   };
 
-  const handleDecrease = (id: number) => {
-    const updatedCart = cart
-      .map((item) =>
-        item.id === id ? { ...item, quantity: item.quantity - 1 } : item,
-      )
-      .filter((item) => item.quantity > 0);
-    setCart(updatedCart);
+  const changeQuantity = (id: string, change: number) => {
+    setSelections((current) =>
+      current
+        .map((item) =>
+          item.id === id ? { ...item, quantity: item.quantity + change } : item,
+        )
+        .filter((item) => item.quantity > 0),
+    );
   };
 
-  const total = cart.reduce((acc, item) => {
-    const unitPrice =
-      item.price || item.price2 || item.price3 || item.price4 || 0;
-    return acc + unitPrice * item.quantity;
-  }, 0);
+  const totalPesewas = cart.reduce(
+    (sum, item) => sum + Math.round(item.price * 100) * item.quantity,
+    0,
+  );
+  const total = totalPesewas / 100;
+
+  function retryCatalog() {
+    setCatalogError("");
+    setCatalogVersion((version) => version + 1);
+  }
 
   const handlePaystackPayment = () => {
-    if (isAuthLoading) return;
+    if (isAuthLoading || cart.length === 0 || catalogError) return;
     if (!user) {
       router.push(
         `/login?returnTo=${encodeURIComponent("/shop?intent=checkout")}`,
@@ -310,9 +284,7 @@ const ShopItems = () => {
 
     // Set user email based on whether they want a receipt
     const userEmail =
-      wantsReceipt && email.trim() !== ""
-        ? email.trim()
-        : `guest_${Date.now()}@noemail.com`;
+      wantsReceipt && email.trim() !== "" ? email.trim() : guestEmail();
 
     const userPhone = phone.trim() || "No phone number provided";
 
@@ -333,9 +305,9 @@ const ShopItems = () => {
     const handler = paystack.setup({
       key: publicKey,
       email: userEmail,
-      amount: total * 100, // Convert to pesewas
+      amount: totalPesewas,
       currency: "GHS",
-      ref: "ref_" + Math.floor(Math.random() * 1000000000 + 1),
+      ref: paymentReference(),
       callback: function (response: PaystackResponse) {
         // 1. Show success alert
         Swal.fire({
@@ -348,7 +320,7 @@ const ShopItems = () => {
         const orderDetails = cart
           .map(
             (item) =>
-              `${item.name} x ${item.quantity} = GHS ${(item.price || item.price2 || item.price3 || item.price4 || 0) * item.quantity}`,
+              `${item.name} x ${item.quantity} = GHS ${(Math.round(item.price * 100) * item.quantity) / 100}`,
           )
           .join("\n");
 
@@ -370,8 +342,7 @@ const ShopItems = () => {
         });
 
         // 5. Reset cart and form fields
-        setCart([]);
-        localStorage.removeItem("grainCart");
+        setSelections([]);
         setShowCart(false);
         setEmail("");
         setPhone("");
@@ -400,8 +371,7 @@ const ShopItems = () => {
             <legend className="sr-only">Product category</legend>
             {[
               ["All", "All products"],
-              ["grain", "Grains"],
-              ["poultry products", "Poultry products"],
+              ...Object.entries(productCategories),
             ].map(([value, label]) => (
               <label
                 className="flex min-h-[30px] cursor-pointer items-center gap-[10px] text-sm max-[767px]:text-xs"
@@ -454,7 +424,11 @@ const ShopItems = () => {
           </div>
           <div className="mb-7 flex items-center justify-between gap-6 border-b border-[#dce5de] py-6 max-[767px]:gap-3">
             <p className="text-[13px] text-[#626c65]" role="status">
-              {filteredProducts.length} products
+              {products
+                ? `${filteredProducts.length} products`
+                : catalogError
+                  ? "Products unavailable"
+                  : "Loading products…"}
             </p>
             <label className="flex max-w-[300px] items-center gap-3 rounded-3xl border border-[#dce5de] px-4 py-[10px] max-[767px]:max-w-[230px]">
               <i className="ri-search-line" aria-hidden="true" />
@@ -471,31 +445,27 @@ const ShopItems = () => {
           <div className="grid grid-cols-3 gap-6 max-[1199px]:grid-cols-2 max-[767px]:gap-[14px] max-[479px]:grid-cols-1">
             {filteredProducts.map((product) => {
               const inCart = cart.find((item) => item.id === product.id);
-              const price =
-                product.price ||
-                product.price2 ||
-                product.price3 ||
-                product.price4 ||
-                0;
-              const unit = product.price
-                ? "kg"
-                : product.price2
-                  ? "50kg"
-                  : product.price3
-                    ? "bird"
-                    : "crate";
+              const unavailable = product.availability === "out-of-stock";
               return (
                 <article
                   className="relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#dce5de]"
                   key={product.id}
                 >
-                  {product.isPreOrder && (
+                  {product.availability === "pre-order" && (
                     <div className="bg-[#edf5ee] px-3 py-2 text-[10px] text-[#163e2a]">
                       Pre-order · 70% advance payment
                     </div>
                   )}
+                  {unavailable && (
+                    <div className="bg-[#edf5ee] px-3 py-2 text-[10px] text-[#163e2a]">
+                      Out of stock
+                    </div>
+                  )}
                   <Image
                     src={product.image}
+                    width={400}
+                    height={180}
+                    unoptimized={!product.image.startsWith("/shop/")}
                     alt={product.name}
                     sizes="(max-width: 479px) 100vw, (max-width: 1199px) 40vw, 25vw"
                     className="h-[180px] w-full bg-white px-5 pt-7 pb-4 object-contain max-[767px]:h-40 max-[767px]:px-3 max-[767px]:pt-5 max-[767px]:pb-0 max-[479px]:h-[220px]"
@@ -508,13 +478,8 @@ const ShopItems = () => {
                       {product.name}
                     </h2>
                     <dl className="empty:hidden border-t border-[#dce5de] pt-3.5">
-                      {[
-                        ["Crop", product.crop],
-                        ["Days to maturity", product.days],
-                        ["Grain colour", product.color],
-                        ["Hilum colour", product.color2],
-                        ["Potential yield", product.potential],
-                      ]
+                      {productTextFields
+                        .map(([key, label]) => [label, product[key]])
                         .filter(([, value]) => value)
                         .map(([label, value]) => (
                           <div className="mb-3 text-xs" key={label}>
@@ -523,9 +488,9 @@ const ShopItems = () => {
                           </div>
                         ))}
                     </dl>
-                    {product.des && (
+                    {product.description && (
                       <p className="text-[13px] text-[#626c65]">
-                        {product.des}
+                        {product.description}
                       </p>
                     )}
                   </div>
@@ -533,28 +498,42 @@ const ShopItems = () => {
                     <p className="text-xs">
                       GH₵{" "}
                       <strong className="text-[26px] max-[767px]:text-[23px]">
-                        {price}
+                        {product.price}
                       </strong>
-                      <span> / {unit}</span>
+                      <span> / {product.unit}</span>
                     </p>
                     <button
                       onClick={() => handleAddOrRemove(product)}
-                      disabled={isAuthLoading}
-                      className="mt-3 flex min-h-11 w-full items-center justify-between border-t border-white/25 pt-3.5 text-xs hover:underline disabled:cursor-wait disabled:opacity-60"
+                      disabled={isAuthLoading || unavailable}
+                      className="mt-3 flex min-h-11 w-full items-center justify-between border-t border-white/25 pt-3.5 text-xs hover:underline disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      {inCart ? "Remove from cart" : "Add to cart"}
-                      <i
-                        className={
-                          inCart ? "ri-subtract-line" : "ri-arrow-right-line"
-                        }
-                        aria-hidden="true"
-                      />
+                      {unavailable
+                        ? "Unavailable"
+                        : inCart
+                          ? "Remove from cart"
+                          : "Add to cart"}
+                      {!unavailable && (
+                        <i
+                          className={
+                            inCart ? "ri-subtract-line" : "ri-arrow-right-line"
+                          }
+                          aria-hidden="true"
+                        />
+                      )}
                     </button>
                   </div>
                 </article>
               );
             })}
-            {filteredProducts.length === 0 && (
+            {catalogError && (
+              <div className="col-span-full rounded-2xl border border-[#dce5de] p-5">
+                <p role="alert">{catalogError}</p>
+                <button className="primary-link mt-4" onClick={retryCatalog}>
+                  Try again
+                </button>
+              </div>
+            )}
+            {!catalogError && products && filteredProducts.length === 0 && (
               <div className="col-span-full p-16 px-5 text-center">
                 <i
                   className="ri-search-line text-[40px] text-[#386347]"
@@ -592,7 +571,16 @@ const ShopItems = () => {
             </button>
           </div>
 
-          {cart.length === 0 ? (
+          {catalogError ? (
+            <div>
+              <p role="alert">{catalogError}</p>
+              <button className="primary-link mt-4" onClick={retryCatalog}>
+                Try again
+              </button>
+            </div>
+          ) : !products ? (
+            <p role="status">Loading cart products…</p>
+          ) : cart.length === 0 ? (
             <p>Your cart is empty.</p>
           ) : (
             <>
@@ -605,20 +593,19 @@ const ShopItems = () => {
                     <h3 className="font-semibold">{item.name}</h3>
                     <p>
                       GH₵
-                      {item.price || item.price2 || item.price3 || item.price4}{" "}
-                      x {item.quantity}
+                      {item.price} x {item.quantity}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
-                      onClick={() => handleDecrease(item.id)}
+                      onClick={() => changeQuantity(item.id, -1)}
                       className="px-2 py-1 bg-gray-200 rounded-md"
                     >
                       -
                     </button>
                     <span>{item.quantity}</span>
                     <button
-                      onClick={() => handleIncrease(item.id)}
+                      onClick={() => changeQuantity(item.id, 1)}
                       className="px-2 py-1 bg-gray-200 rounded-md"
                     >
                       +

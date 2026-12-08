@@ -54,3 +54,9 @@ The old Express project has not been deleted. Stop using it only after live veri
 ## No automatic retries
 
 Authentication requests are sent once, including the startup session check in React Strict Mode. MongoDB read/write retries and Mongoose command buffering are disabled. A failed initial connection remains cached; after fixing connectivity, explicitly restart Next.js to attempt a new connection. Connection failures return a safe HTTP 503 database-unavailable message instead of a generic 500. MongoDB still performs its normal topology monitoring; that does not resubmit application operations.
+
+## Shop catalog
+
+Run `npm run migrate:shop` against the deployment's configured MongoDB before releasing the database-backed Shop. This one-time migration imports the nine existing listings, preserves their images and cart IDs, and leaves completed migrations alone on later runs.
+
+Open **Admin → Shop Management** to add, edit, or delete listings. All saved products appear on the public Shop. Out-of-stock products remain visible and cannot be ordered. Product image uploads use the Cloudinary settings above.

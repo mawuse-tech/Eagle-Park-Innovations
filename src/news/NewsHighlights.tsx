@@ -16,7 +16,6 @@ export type FeaturedEvent = {
 const sections = [
   ["#latest-news", "Latest News", "ri-newspaper-line"],
   ["#events", "Upcoming Events", "ri-calendar-event-line"],
-  ["#announcements", "Announcements", "ri-megaphone-line"],
   ["#connect", "Connect With Us", "ri-team-line"],
 ];
 
@@ -43,7 +42,7 @@ const socialLinks = [
 
 export function NewsHero({ event }: { event?: FeaturedEvent }) {
   return (
-    <header className="relative isolate overflow-hidden bg-[#dceecb]">
+    <header className="relative isolate flex min-h-[760px] overflow-hidden bg-[#dceecb] max-[767px]:min-h-[730px]">
       <Image
         src={field}
         alt=""
@@ -60,9 +59,9 @@ export function NewsHero({ event }: { event?: FeaturedEvent }) {
         aria-hidden="true"
         className="absolute inset-y-0 left-0 -z-10 w-[44%] bg-[linear-gradient(140deg,white_24%,#f6f9eddf_70%,#f6f9ed00)] [clip-path:polygon(0_0,100%_0,72%_100%,0_100%)] max-[767px]:w-full max-[767px]:[clip-path:none]"
       />
-      <div className="editorial-width py-6 md:py-8">
-        <div className="grid items-center gap-7 md:grid-cols-[.9fr_1.1fr] md:gap-8">
-          <div className="py-3 md:py-8 md:pl-6">
+      <div className="editorial-width flex flex-col gap-6 pt-24 pb-6 md:pt-32 md:pb-8">
+        <div className="grid flex-1 content-center items-center gap-5 md:grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)] md:gap-8">
+          <div className="md:pl-6">
             <p className="mb-3 text-sm font-bold uppercase tracking-wide !text-[#174327]">
               News &amp; Events
             </p>
@@ -74,16 +73,16 @@ export function NewsHero({ event }: { event?: FeaturedEvent }) {
               partnerships.
             </p>
           </div>
-          <article className="grid min-h-[245px] overflow-hidden rounded-3xl border-4 border-white bg-[#fbfcfa] shadow-[0_8px_28px_#172b2526] sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-            <div className="self-center p-5 md:p-6">
+          <article className="grid min-h-[245px] grid-cols-[minmax(0,3fr)_minmax(0,1fr)] overflow-hidden rounded-3xl border-4 border-white bg-[#fbfcfa] shadow-[0_8px_28px_#172b2526] sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+            <div className="self-center p-4 sm:p-5 md:p-6">
               <span className="inline-flex rounded-full bg-[#155421] px-3 py-1 text-xs font-bold uppercase text-white">
                 {event ? "Upcoming event" : "Events & training"}
               </span>
-              <h2 className="mt-3 !text-[clamp(1.35rem,2.05vw,1.8rem)]">
+              <h2 className="mt-3 !text-[clamp(1.35rem,2.05vw,1.8rem)] wrap-anywhere">
                 {event?.title ?? "Learn with EPI"}
               </h2>
               {event ? (
-                <ul className="mt-3 space-y-1.5 text-sm">
+                <ul className="mt-3 space-y-1.5 text-sm wrap-anywhere">
                   <li className="flex gap-2">
                     <i
                       className="ri-calendar-line text-[#155421]"
@@ -154,13 +153,13 @@ export function NewsHero({ event }: { event?: FeaturedEvent }) {
         </div>
         <nav
           aria-label="News and events sections"
-          className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-[#c9e2a0] shadow-sm md:grid-cols-4"
+          className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl bg-[#c9e2a0] shadow-sm"
         >
           {sections.map(([href, label, icon]) => (
             <a
               key={href}
               href={href}
-              className="flex min-h-14 items-center justify-center gap-2 bg-[#eff9d3] px-2 py-3 text-center text-sm font-bold leading-tight text-[#13291a] hover:bg-[#e1f2ba] focus-visible:outline-offset-[-4px] md:gap-3 md:text-base"
+              className="flex min-h-14 flex-col items-center justify-center gap-1 bg-[#eff9d3] px-2 py-2 text-center text-xs font-bold leading-tight text-[#13291a] hover:bg-[#e1f2ba] focus-visible:outline-offset-[-4px] sm:flex-row sm:gap-2 sm:py-3 sm:text-sm md:gap-3 md:text-base"
             >
               <i
                 className={`${icon} shrink-0 text-[1.5rem] text-[#226732] md:text-[1.75rem]`}

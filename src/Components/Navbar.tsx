@@ -28,6 +28,7 @@ export default function Navbar() {
     "/grain",
     "/poultry",
     "/train",
+    "/news",
   ].includes(pathname);
   const close = () => {
     setMenuOpen(false);

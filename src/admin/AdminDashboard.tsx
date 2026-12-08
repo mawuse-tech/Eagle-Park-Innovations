@@ -13,6 +13,7 @@ import ArticleContentExtras, {
   type ArticleContentBlock,
 } from "./ArticleContentExtras";
 import EventsManager from "./EventsManager";
+import ShopManager from "./ShopManager";
 import { confirmAdminDelete, showAdminAlert } from "./alerts";
 
 type Article = {
@@ -798,32 +799,28 @@ export default function AdminDashboard({ name }: { name: string }) {
           </>
         ) : section === "events" ? (
           <EventsManager />
+        ) : section === "shop" ? (
+          <ShopManager />
         ) : (
           <div className="flex items-end justify-between gap-5 py-9 max-[650px]:items-start max-[650px]:pt-[26px] max-[650px]:pb-[18px]">
             <div>
               <p className="eyebrow mb-[9px] text-[11px]">WORKSPACE</p>
               <h1 className="font-[inherit] text-[clamp(34px,4vw,46px)] leading-[1.1] tracking-[-.03em] max-[650px]:text-[32px]">
-                {section === "shop" ? "Shop Management" : "Settings"}
+                Settings
               </h1>
               <p className="mt-[9px] text-[15px] text-[#748078]">
-                {section === "shop"
-                  ? "A home for future product management."
-                  : "Manage your profile and account preferences."}
+                Manage your profile and account preferences.
               </p>
             </div>
             <section className="mt-6 max-w-[620px] p-11 text-center max-[650px]:px-[18px] max-[650px]:py-7">
               <i
-                className={`${section === "shop" ? "ri-store-2-line" : "ri-settings-3-line"} text-[40px] text-[#386347]`}
+                className="ri-settings-3-line text-[40px] text-[#386347]"
               />
               <h2 className="mt-[15px] font-[inherit] text-[26px]">
-                {section === "shop"
-                  ? "Product management is coming soon"
-                  : "Account settings are coming soon"}
+                Account settings are coming soon
               </h2>
               <p className="mt-[10px] text-sm text-[#7b867e]">
-                {section === "shop"
-                  ? "Product catalog, inventory and merchandising tools will live here."
-                  : "Profile updates, password changes and account preferences will live here."}
+                Profile updates, password changes and account preferences will live here.
               </p>
             </section>
           </div>
