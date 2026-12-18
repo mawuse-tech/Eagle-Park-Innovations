@@ -11,7 +11,7 @@ const products = [
   [10, "Cowpea (Grains)", "newbeans.jpg", 1000, "50kg", "grain"],
   [11, "Rice (Parboiled)", "rice.jpg", 360, "50kg", "grain"],
   [12, "Groundnut (Grains)", "gnut.jpg", 650, "50kg", "grain"],
-  [13, "Compost", "com.jpg", 70, "50kg", "poultry products"],
+  [13, "Compost", "com.jpg", 70, "50kg", "compost"],
   [14, "Crate of Eggs (Unsorted)", "eggs.jpg", 57, "crate", "poultry products"],
   [15, "Spent Layer (For meat)", "sprint.jpg", 80, "bird", "poultry products"],
 ] as const;
@@ -68,6 +68,24 @@ try {
       { upsert: true },
     );
     console.log("The legacy Shop catalog was migrated.");
+  }
+
+  const compostMigration = "legacy-shop-compost-category";
+  if (!(await migrations.findOne({ _id: compostMigration }))) {
+    await ProductModel.updateOne(
+      {
+        _id: new mongoose.Types.ObjectId(legacyProductId(13)),
+        name: "Compost",
+        category: "poultry products",
+      },
+      { $set: { category: "compost" } },
+      { runValidators: true },
+    );
+    await migrations.updateOne(
+      { _id: compostMigration },
+      { $setOnInsert: { completedAt: new Date() } },
+      { upsert: true },
+    );
   }
 } catch {
   console.error(

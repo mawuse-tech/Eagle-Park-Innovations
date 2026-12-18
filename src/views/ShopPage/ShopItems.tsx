@@ -76,6 +76,7 @@ const ShopItems = () => {
   const searchParams = useSearchParams();
   const { user, isLoading: isAuthLoading } = useAuth();
   const hasResumedIntent = useRef(false);
+  const detailsDialog = useRef<HTMLDialogElement>(null);
   const [selections, setSelections] = useState<CartSelection[]>([]);
   const [products, setProducts] = useState<Product[] | null>(null);
   const [catalogError, setCatalogError] = useState("");
@@ -83,6 +84,7 @@ const ShopItems = () => {
   const [hasLoadedCart, setHasLoadedCart] = useState(false);
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const [detailsProductId, setDetailsProductId] = useState<string | null>(null);
   const [showCart, setShowCart] = useState(false);
   const [email, setEmail] = useState("");
   const [wantsReceipt, setWantsReceipt] = useState(false);
@@ -214,6 +216,10 @@ const ShopItems = () => {
       selectedCategory === "All" || product.category === selectedCategory;
     return matchesSearch && matchesCategory;
   });
+  const detailsProduct = products?.find((item) => item.id === detailsProductId);
+  const details = detailsProduct
+    ? productTextFields.filter(([key]) => detailsProduct[key])
+    : [];
 
   const handleAddOrRemove = (product: Product) => {
     if (isAuthLoading || product.availability === "out-of-stock") return;
@@ -360,77 +366,70 @@ const ShopItems = () => {
   };
 
   return (
-    <div className="shop-page">
-      <div className="editorial-width grid grid-cols-[240px_minmax(0,1fr)] gap-8 py-12 pb-24 max-[1199px]:grid-cols-[200px_minmax(0,1fr)] max-[1199px]:gap-6 max-[767px]:flex max-[767px]:flex-col max-[767px]:gap-7 max-[767px]:py-9 max-[767px]:pb-14">
-        <aside className="self-start rounded-xl bg-[#f2f6f3] px-6 py-[30px] max-[767px]:w-full max-[767px]:p-5">
-          <p className="eyebrow">Find your next harvest</p>
-          <h2 className="mb-6 text-xl max-[767px]:mb-4 max-[767px]:text-base">
-            Shop by category
-          </h2>
-          <fieldset className="grid gap-4 max-[767px]:flex max-[767px]:flex-wrap max-[767px]:gap-x-5 max-[767px]:gap-y-2">
-            <legend className="sr-only">Product category</legend>
-            {[
-              ["All", "All products"],
-              ...Object.entries(productCategories),
-            ].map(([value, label]) => (
-              <label
-                className="flex min-h-[30px] cursor-pointer items-center gap-[10px] text-sm max-[767px]:text-xs"
-                key={value}
-              >
-                <input
-                  className="size-[17px] accent-[#386347]"
-                  type="radio"
-                  name="category"
-                  value={value}
-                  checked={selectedCategory === value}
-                  onChange={() => setSelectedCategory(value)}
-                />
-                {label}
-              </label>
-            ))}
-          </fieldset>
-          <div className="mt-[30px] border-t border-[#dce5de] pt-[26px] max-[767px]:hidden">
-            <i
-              className="ri-customer-service-2-line text-[32px] text-[#386347]"
-              aria-hidden="true"
-            />
-            <h3 className="my-3">Need a hand?</h3>
-            <p className="text-[13px] text-[#626c65]">
-              We’re here to help you find the right products.
-            </p>
-            <a href="/contact" className="text-link">
-              Talk to our team{" "}
-              <i className="ri-arrow-right-line" aria-hidden="true" />
-            </a>
+    <div className="shop-page relative">
+      <div className="editorial-width grid grid-cols-[240px_minmax(0,1fr)] gap-8 pt-4 pb-24 max-[1199px]:grid-cols-[200px_minmax(0,1fr)] max-[1199px]:gap-6 max-[767px]:flex max-[767px]:flex-col max-[767px]:gap-7 max-[767px]:pt-3 max-[767px]:pb-14">
+        <aside className="rounded-xl bg-[#f2f6f3] max-[767px]:w-full">
+          <div className="px-6 py-[30px] max-[767px]:p-5 min-[768px]:sticky min-[768px]:top-[136px] min-[768px]:max-h-[calc(100dvh-152px)] min-[768px]:overflow-y-auto">
+            <p className="eyebrow">Find your next harvest</p>
+            <h2 className="mb-6 text-xl max-[767px]:mb-4 max-[767px]:text-base">
+              Shop by category
+            </h2>
+            <fieldset className="grid gap-4 max-[767px]:flex max-[767px]:flex-wrap max-[767px]:gap-x-5 max-[767px]:gap-y-2">
+              <legend className="sr-only">Product category</legend>
+              {[
+                ["All", "All products"],
+                ...Object.entries(productCategories),
+              ].map(([value, label]) => (
+                <label
+                  className="flex min-h-[30px] cursor-pointer items-center gap-[10px] text-sm max-[767px]:text-xs"
+                  key={value}
+                >
+                  <input
+                    className="size-[17px] accent-[#386347]"
+                    type="radio"
+                    name="category"
+                    value={value}
+                    checked={selectedCategory === value}
+                    onChange={() => setSelectedCategory(value)}
+                  />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+            <div className="mt-[30px] border-t border-[#dce5de] pt-[26px] max-[767px]:hidden">
+              <i
+                className="ri-customer-service-2-line text-[32px] text-[#386347]"
+                aria-hidden="true"
+              />
+              <h3 className="my-3">Need a hand?</h3>
+              <p className="text-[13px] text-[#626c65]">
+                We’re here to help you find the right products.
+              </p>
+              <a href="/contact" className="text-link">
+                Talk to our team{" "}
+                <i className="ri-arrow-right-line" aria-hidden="true" />
+              </a>
+            </div>
           </div>
         </aside>
         <section aria-label="Products">
           <div className="flex items-center justify-between gap-6 max-[767px]:gap-3">
             <div>
-              <p className="eyebrow mb-[10px] max-[767px]:text-[9px]">
+              <h1 className="sr-only">Shop</h1>
+              <p className="eyebrow mb-0! max-[767px]:text-[9px]">
                 From our farms to you
               </p>
-              <h1 className="text-[clamp(30px,3vw,42px)] leading-[1.1] max-[767px]:text-[29px]">
-                Shop our products
-              </h1>
             </div>
-            <button
-              onClick={() => setShowCart(!showCart)}
-              className="primary-link shrink-0 max-[767px]:gap-2 max-[767px]:px-[14px] max-[767px]:text-[10px]"
-            >
-              <i className="ri-shopping-bag-line" aria-hidden="true" />
-              Cart ({cart.length})
-            </button>
-          </div>
-          <div className="mb-7 flex items-center justify-between gap-6 border-b border-[#dce5de] py-6 max-[767px]:gap-3">
-            <p className="text-[13px] text-[#626c65]" role="status">
+            <p className="text-right text-[13px] text-[#626c65]" role="status">
               {products
                 ? `${filteredProducts.length} products`
                 : catalogError
                   ? "Products unavailable"
                   : "Loading products…"}
             </p>
-            <label className="flex max-w-[300px] items-center gap-3 rounded-3xl border border-[#dce5de] px-4 py-[10px] max-[767px]:max-w-[230px]">
+          </div>
+          <div className="sticky top-[120px] z-20 mb-4 flex items-center gap-4 bg-white py-4 max-[767px]:top-[76px] max-[767px]:gap-3">
+            <label className="flex min-h-[46px] min-w-0 flex-1 items-center gap-3 rounded-3xl border border-[#dce5de] px-4 py-[10px] max-[767px]:gap-2 max-[767px]:px-3">
               <i className="ri-search-line" aria-hidden="true" />
               <span className="sr-only">Search products</span>
               <input
@@ -441,6 +440,13 @@ const ShopItems = () => {
                 onChange={(event) => setSearch(event.target.value)}
               />
             </label>
+            <button
+              onClick={() => setShowCart(!showCart)}
+              className="primary-link shrink-0 whitespace-nowrap max-[767px]:gap-2! max-[767px]:px-[14px]! max-[767px]:text-[10px]!"
+            >
+              <i className="ri-shopping-bag-line" aria-hidden="true" />
+              Cart ({cart.length})
+            </button>
           </div>
           <div className="grid grid-cols-3 gap-6 max-[1199px]:grid-cols-2 max-[767px]:gap-[14px] max-[479px]:grid-cols-1">
             {filteredProducts.map((product) => {
@@ -468,30 +474,34 @@ const ShopItems = () => {
                     unoptimized={!product.image.startsWith("/shop/")}
                     alt={product.name}
                     sizes="(max-width: 479px) 100vw, (max-width: 1199px) 40vw, 25vw"
-                    className="h-[180px] w-full bg-white px-5 pt-7 pb-4 object-contain max-[767px]:h-40 max-[767px]:px-3 max-[767px]:pt-5 max-[767px]:pb-0 max-[479px]:h-[220px]"
+                    className="h-[180px] w-full bg-white p-2 object-contain max-[767px]:h-40 max-[479px]:h-[220px]"
                   />
-                  <div className="flex-1 p-5 max-[767px]:p-4">
+                  <div className="flex flex-1 flex-col p-5 max-[767px]:p-4">
                     <p className="eyebrow mb-2 text-[9px]">
                       {product.category}
                     </p>
                     <h2 className="mb-4 text-[22px] leading-[1.15] max-[767px]:text-xl max-[479px]:text-2xl">
                       {product.name}
                     </h2>
-                    <dl className="empty:hidden border-t border-[#dce5de] pt-3.5">
-                      {productTextFields
-                        .map(([key, label]) => [label, product[key]])
-                        .filter(([, value]) => value)
-                        .map(([label, value]) => (
-                          <div className="mb-3 text-xs" key={label}>
-                            <dt className="text-[#626c65]">{label}</dt>
-                            <dd className="mt-[3px] font-semibold">{value}</dd>
-                          </div>
-                        ))}
-                    </dl>
                     {product.description && (
-                      <p className="text-[13px] text-[#626c65]">
+                      <p className="text-[13px] break-words text-[#626c65]">
                         {product.description}
                       </p>
+                    )}
+                    {productTextFields.some(([key]) => product[key]) && (
+                      <button
+                        type="button"
+                        className="text-link mt-auto self-start pt-3!"
+                        aria-haspopup="dialog"
+                        aria-label={`View more about ${product.name}`}
+                        onClick={() => {
+                          setDetailsProductId(product.id);
+                          detailsDialog.current?.showModal();
+                        }}
+                      >
+                        View more
+                        <i className="ri-arrow-right-line" aria-hidden="true" />
+                      </button>
                     )}
                   </div>
                   <div className="bg-[#386347] p-5 text-white max-[767px]:p-4">
@@ -558,105 +568,158 @@ const ShopItems = () => {
         </section>
       </div>
 
-      {showCart && (
-        <div className="fixed right-0 top-0 w-full sm:w-[400px] h-full bg-white shadow-lg border-l p-6 overflow-y-auto z-50">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-xl font-bold">Your Cart</h2>
-            <button
-              onClick={() => setShowCart(false)}
-              className="text-green-800 hover:text-red-600 text-2xl font-bold"
-              aria-label="Close cart"
-            >
-              &times;
-            </button>
-          </div>
-
-          {catalogError ? (
-            <div>
-              <p role="alert">{catalogError}</p>
-              <button className="primary-link mt-4" onClick={retryCatalog}>
-                Try again
-              </button>
+      <dialog
+        ref={detailsDialog}
+        id="shop-product-details"
+        aria-labelledby="shop-product-details-title"
+        className="fixed inset-0 m-auto max-h-[calc(100dvh-32px)] w-[calc(100%-32px)] max-w-[480px] overflow-y-auto overscroll-contain rounded-2xl border border-[#dce5de] bg-white p-0 text-[#202923] shadow-xl backdrop:bg-[#163e2a]/60"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+      >
+        <div className="p-6">
+          <header className="flex items-start justify-between gap-4 border-b border-[#dce5de] pb-4">
+            <div className="min-w-0">
+              <p className="eyebrow mb-2!">Product details</p>
+              <h2
+                id="shop-product-details-title"
+                className="text-2xl break-words"
+              >
+                {detailsProduct?.name ?? "Product details"}
+              </h2>
             </div>
-          ) : !products ? (
-            <p role="status">Loading cart products…</p>
-          ) : cart.length === 0 ? (
-            <p>Your cart is empty.</p>
-          ) : (
-            <>
-              {cart.map((item) => (
+            <button
+              type="button"
+              className="grid size-10 shrink-0 place-items-center rounded-full border border-[#dce5de] text-xl text-[#386347] hover:bg-[#edf5ee]"
+              aria-label="Close product details"
+              onClick={() => detailsDialog.current?.close()}
+            >
+              <i className="ri-close-line" aria-hidden="true" />
+            </button>
+          </header>
+          {detailsProduct && details.length > 0 ? (
+            <dl className="grid grid-cols-2 gap-3 pt-4">
+              {details.map(([key, label]) => (
                 <div
-                  key={item.id}
-                  className="flex items-center justify-between mb-4 border-b pb-2"
+                  key={key}
+                  className="min-w-0 rounded-lg bg-[#f2f6f3] p-3 last:odd:col-span-2"
                 >
-                  <div>
-                    <h3 className="font-semibold">{item.name}</h3>
-                    <p>
-                      GH₵
-                      {item.price} x {item.quantity}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => changeQuantity(item.id, -1)}
-                      className="px-2 py-1 bg-gray-200 rounded-md"
-                    >
-                      -
-                    </button>
-                    <span>{item.quantity}</span>
-                    <button
-                      onClick={() => changeQuantity(item.id, 1)}
-                      className="px-2 py-1 bg-gray-200 rounded-md"
-                    >
-                      +
-                    </button>
-                  </div>
+                  <dt className="text-xs text-[#626c65]">{label}</dt>
+                  <dd className="mt-1 text-sm font-semibold break-words">
+                    {detailsProduct[key]}
+                  </dd>
                 </div>
               ))}
+            </dl>
+          ) : (
+            <p className="pt-4 text-sm text-[#626c65]">
+              No additional product details are available.
+            </p>
+          )}
+        </div>
+      </dialog>
 
-              <div className="mt-6">
-                {/* Phone number input */}
-                <input
-                  type="tel"
-                  placeholder="Enter your phone number"
-                  className="w-full border p-2 rounded mb-4"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  required
-                />
+      {showCart && (
+        <div className="pointer-events-none absolute top-0 right-0 bottom-4 z-40 w-full sm:w-[400px]">
+          <div className="pointer-events-auto sticky top-[120px] h-[calc(100dvh-120px)] max-h-full overflow-y-auto border-l border-[#dce5de] bg-white p-6 shadow-lg max-[767px]:top-[76px] max-[767px]:h-[calc(100dvh-76px)]">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-bold">Your Cart</h2>
+              <button
+                onClick={() => setShowCart(false)}
+                className="text-green-800 hover:text-red-600 text-2xl font-bold"
+                aria-label="Close cart"
+              >
+                &times;
+              </button>
+            </div>
 
-                {/* Email receipt checkbox */}
-                <label className="flex items-center gap-2 mb-2">
-                  <input
-                    type="checkbox"
-                    checked={wantsReceipt}
-                    onChange={(e) => setWantsReceipt(e.target.checked)}
-                    className="accent-green-700"
-                  />
-                  <span className="text-sm">Email me a receipt</span>
-                </label>
-
-                {/* Email input (optional) */}
-                {wantsReceipt && (
-                  <input
-                    type="email"
-                    placeholder="Enter your email"
-                    className="w-full border p-2 rounded mb-4"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                )}
-
-                <div className="font-semibold mb-2">Total: GH₵{total}</div>
-                <button
-                  onClick={handlePaystackPayment}
-                  className="w-full bg-green-800 text-white py-2 rounded-md hover:bg-green-900"
-                >
-                  Click to Pay
+            {catalogError ? (
+              <div>
+                <p role="alert">{catalogError}</p>
+                <button className="primary-link mt-4" onClick={retryCatalog}>
+                  Try again
                 </button>
               </div>
-            </>
-          )}
+            ) : !products ? (
+              <p role="status">Loading cart products…</p>
+            ) : cart.length === 0 ? (
+              <p>Your cart is empty.</p>
+            ) : (
+              <>
+                {cart.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between mb-4 border-b pb-2"
+                  >
+                    <div>
+                      <h3 className="font-semibold">{item.name}</h3>
+                      <p>
+                        GH₵
+                        {item.price} x {item.quantity}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => changeQuantity(item.id, -1)}
+                        className="px-2 py-1 bg-gray-200 rounded-md"
+                      >
+                        -
+                      </button>
+                      <span>{item.quantity}</span>
+                      <button
+                        onClick={() => changeQuantity(item.id, 1)}
+                        className="px-2 py-1 bg-gray-200 rounded-md"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                ))}
+
+                <div className="mt-6">
+                  {/* Phone number input */}
+                  <input
+                    type="tel"
+                    placeholder="Enter your phone number"
+                    className="w-full border p-2 rounded mb-4"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    required
+                  />
+
+                  {/* Email receipt checkbox */}
+                  <label className="flex items-center gap-2 mb-2">
+                    <input
+                      type="checkbox"
+                      checked={wantsReceipt}
+                      onChange={(e) => setWantsReceipt(e.target.checked)}
+                      className="accent-green-700"
+                    />
+                    <span className="text-sm">Email me a receipt</span>
+                  </label>
+
+                  {/* Email input (optional) */}
+                  {wantsReceipt && (
+                    <input
+                      type="email"
+                      placeholder="Enter your email"
+                      className="w-full border p-2 rounded mb-4"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  )}
+
+                  <div className="font-semibold mb-2">Total: GH₵{total}</div>
+                  <button
+                    onClick={handlePaystackPayment}
+                    className="w-full bg-green-800 text-white py-2 rounded-md hover:bg-green-900"
+                  >
+                    Click to Pay
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       )}
     </div>

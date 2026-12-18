@@ -469,7 +469,7 @@ export default function NewsListing() {
                   </label>
                   <select
                     id={`news-filter-${label.toLowerCase()}`}
-                    className="min-h-12 w-full appearance-none rounded-[2px] border border-[#cfd8d1] bg-white bg-[url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2214%22 height=%2214%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23202923%22 stroke-width=%222%22%3E%3Cpath d=%22m6 9 6 6 6-6%22/%3E%3C/svg%3E')] bg-[position:right_14px_center] bg-no-repeat px-[14px] pr-[42px] text-sm text-[#202923]"
+                    className="min-h-12 w-full rounded-[2px] border border-[#cfd8d1] bg-white px-[14px] text-sm text-[#202923]"
                     value={value}
                     onChange={(event) => {
                       setter(event.target.value);

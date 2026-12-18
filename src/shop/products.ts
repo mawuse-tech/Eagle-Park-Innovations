@@ -1,6 +1,7 @@
 export const productCategories = {
   grain: "Grains",
   "poultry products": "Poultry products",
+  compost: "Compost",
 } as const;
 
 export const productUnits = ["kg", "50kg", "bird", "crate"] as const;

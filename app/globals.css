@@ -16,10 +16,14 @@
   --pale-green: #edf5ee;
   --line: #dce5de;
   --button-radius: 999px;
+  --dropdown-arrow-image: url("../src/assets/Arrow down sign to navigate.svg");
 }
 html {
   scroll-behavior: smooth;
   scroll-padding-top: 160px;
+}
+html:has(#shop-product-details[open]) {
+  overflow: hidden;
 }
 body {
   background: var(--page);
@@ -49,6 +53,32 @@ textarea {
 button,
 summary {
   cursor: pointer;
+}
+select:not([multiple]):not([size]) {
+  appearance: none;
+  background-image: var(--dropdown-arrow-image);
+  background-position: right 12px center;
+  background-repeat: no-repeat;
+  background-size: 12px 12px;
+  padding-inline-end: 36px;
+}
+.dropdown-arrow {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  vertical-align: middle;
+  background-color: currentColor;
+  mask: var(--dropdown-arrow-image) center / contain no-repeat;
+  transition: transform 0.2s;
+}
+summary > .dropdown-arrow {
+  width: 16px;
+  height: 16px;
+}
+details[open] > summary > .dropdown-arrow,
+button[aria-expanded="true"] > .dropdown-arrow {
+  transform: rotate(180deg);
 }
 button:disabled {
   cursor: wait;

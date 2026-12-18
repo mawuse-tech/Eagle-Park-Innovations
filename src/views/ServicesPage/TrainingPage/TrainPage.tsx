@@ -74,7 +74,7 @@ export default function TrainPage() {
         <div>
           {programs.map((program, i) => (
             <details
-              className="border-b border-[#dce5de] first:border-t [&[open]>summary>i]:rotate-45"
+              className="border-b border-[#dce5de] first:border-t"
               key={program.title}
               open={i === 0}
             >
@@ -82,8 +82,8 @@ export default function TrainPage() {
                 <h3 className="text-[23px] max-[767px]:text-[21px]">
                   {program.title}
                 </h3>
-                <i
-                  className="ri-add-line text-2xl text-[#386347] transition-transform"
+                <span
+                  className="dropdown-arrow text-[#386347]"
                   aria-hidden="true"
                 />
               </summary>

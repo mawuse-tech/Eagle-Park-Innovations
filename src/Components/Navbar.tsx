@@ -136,7 +136,7 @@ export default function Navbar() {
               onClick={() => setProductsOpen(!productsOpen)}
             >
               Products & Services{" "}
-              <i className="ri-arrow-down-s-line" aria-hidden="true" />
+              <span className="dropdown-arrow" aria-hidden="true" />
             </button>
             {productsOpen && (
               <div
@@ -180,7 +180,12 @@ export default function Navbar() {
             {!isLoading && user ? (
               <>
                 {user.role === "admin" && (
-                  <Link href="/admin" onClick={close}>
+                  <Link
+                    className="relative whitespace-nowrap py-[18px] after:absolute after:inset-x-0 after:bottom-[7px] after:h-0.5 after:scale-x-0 after:bg-white after:transition-transform hover:after:scale-x-100 aria-[current=page]:after:scale-x-100 max-[1199px]:rounded-md max-[1199px]:px-3 max-[1199px]:py-[15px] max-[1199px]:aria-[current=page]:bg-[#edf5ee]"
+                    href="/admin"
+                    aria-current={current("/admin")}
+                    onClick={close}
+                  >
                     Admin
                   </Link>
                 )}

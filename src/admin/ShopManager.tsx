@@ -1,7 +1,14 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type FormEvent,
+  type SetStateAction,
+} from "react";
 import { apiRequest } from "@/src/lib/api";
 import {
   catalogUpdatedEvent,
@@ -15,6 +22,7 @@ import {
   type ProductFields,
 } from "@/src/shop/products";
 import { confirmAdminDelete, showAdminAlert } from "./alerts";
+import ListExpansion, { adminListPreviewSize } from "./ListExpansion";
 
 type ProductForm = Omit<ProductFields, "price"> & { price: string };
 
@@ -54,10 +62,16 @@ function notifyCatalogChanged() {
   }
 }
 
-export default function ShopManager() {
-  const [products, setProducts] = useState<Product[]>([]);
+export default function ShopManager({
+  products,
+  setProducts,
+}: {
+  products: Product[];
+  setProducts: Dispatch<SetStateAction<Product[]>>;
+}) {
   const [form, setForm] = useState<ProductForm>(blank);
   const [editing, setEditing] = useState<string | null>(null);
+  const [showAllProducts, setShowAllProducts] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [loadVersion, setLoadVersion] = useState(0);
@@ -86,7 +100,7 @@ export default function ShopManager() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [loadVersion]);
+  }, [loadVersion, setProducts]);
 
   function update<K extends keyof ProductForm>(key: K, value: ProductForm[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -206,6 +220,33 @@ export default function ShopManager() {
   }
 
   const image = form.image.trim();
+  const visibleProducts = showAllProducts
+    ? products
+    : products.slice(0, adminListPreviewSize);
+  const totals = [
+    {
+      label: "Total products",
+      description: "Across your catalog",
+      count: products.length,
+    },
+    {
+      label: "In stock",
+      description: "Ready to order",
+      count: products.filter((item) => item.availability === "in-stock").length,
+    },
+    {
+      label: "Pre-order",
+      description: "Available in advance",
+      count: products.filter((item) => item.availability === "pre-order")
+        .length,
+    },
+    {
+      label: "Out of stock",
+      description: "Currently unavailable",
+      count: products.filter((item) => item.availability === "out-of-stock")
+        .length,
+    },
+  ];
 
   return (
     <>
@@ -220,6 +261,25 @@ export default function ShopManager() {
         >
           <i className="ri-add-line" aria-hidden="true" /> New product
         </button>
+      </div>
+
+      <div className="mb-[22px] grid grid-cols-4 gap-[14px] max-[1199px]:grid-cols-2 max-[650px]:gap-[7px]">
+        {totals.map(({ label, description, count }) => (
+          <div
+            key={label}
+            className="grid grid-cols-[1fr_auto] gap-[7px] rounded-[10px] border border-[#e4eae5] bg-white px-5 py-[18px] max-[650px]:px-[10px] max-[650px]:py-3"
+          >
+            <small className="text-[10px] font-bold tracking-[.12em] text-[#7a877e] uppercase max-[650px]:text-[8px]">
+              {label}
+            </small>
+            <strong className="col-start-2 row-span-2 self-center font-[inherit] text-[29px] font-bold max-[650px]:text-[23px]">
+              {loading || loadError ? "—" : count}
+            </strong>
+            <span className="text-xs text-[#89938c] max-[650px]:text-[10px]">
+              {description}
+            </span>
+          </div>
+        ))}
       </div>
 
       <section className={panel} aria-labelledby="product-list-title">
@@ -252,7 +312,10 @@ export default function ShopManager() {
           </div>
         ) : products.length ? (
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left">
+            <table
+              id="admin-product-list"
+              className="w-full border-collapse text-left"
+            >
               <thead>
                 <tr className="bg-[#fafbfa] text-[10px] uppercase tracking-[.1em] text-[#66766b] [&>th]:px-5 [&>th]:py-3 max-[650px]:[&>th]:px-3">
                   <th scope="col">Product</th>
@@ -265,7 +328,7 @@ export default function ShopManager() {
                 </tr>
               </thead>
               <tbody>
-                {products.map((product) => (
+                {visibleProducts.map((product) => (
                   <tr
                     key={product.id}
                     className="text-xs text-[#59665d] [&>td]:border-t [&>td]:border-[#f0f2f0] [&>td]:px-5 [&>td]:py-3 max-[650px]:[&>td]:px-3"
@@ -328,6 +391,14 @@ export default function ShopManager() {
           </div>
         ) : (
           <p className={listMessage}>No products added yet.</p>
+        )}
+        {!loading && !loadError && (
+          <ListExpansion
+            total={products.length}
+            expanded={showAllProducts}
+            controls="admin-product-list"
+            onToggle={() => setShowAllProducts((current) => !current)}
+          />
         )}
       </section>
 

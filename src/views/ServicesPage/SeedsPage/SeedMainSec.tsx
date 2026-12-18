@@ -246,8 +246,9 @@ export default function SeedMainSec() {
                 key={question}
                 className="border-b border-[#dbe4d8] px-1 py-[18px] first:border-t"
               >
-                <summary className="cursor-pointer font-bold text-[#17241c]">
-                  {question}
+                <summary className="flex list-none items-center justify-between gap-4 font-bold text-[#17241c] [&::-webkit-details-marker]:hidden">
+                  <span>{question}</span>
+                  <span className="dropdown-arrow" aria-hidden="true" />
                 </summary>
                 <p className="mt-3 text-sm">{answer}</p>
               </details>

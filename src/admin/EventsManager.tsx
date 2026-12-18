@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { apiRequest } from "@/src/lib/api";
 import { confirmAdminDelete, showAdminAlert } from "./alerts";
+import ListExpansion, { adminListPreviewSize } from "./ListExpansion";
 
 type EventItem = {
   _id: string;
@@ -42,6 +43,7 @@ function notifyPublicEventsChanged() {
 
 export default function EventsManager() {
   const [events, setEvents] = useState<EventItem[]>([]);
+  const [showAllEvents, setShowAllEvents] = useState(false);
   const [form, setForm] = useState<EventForm>(blank);
   const [editing, setEditing] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -145,6 +147,9 @@ export default function EventsManager() {
   }
   const update = (key: keyof EventForm, value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
+  const visibleEvents = showAllEvents
+    ? events
+    : events.slice(0, adminListPreviewSize);
 
   return (
     <>
@@ -223,7 +228,10 @@ export default function EventsManager() {
           </p>
         ) : events.length ? (
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left">
+            <table
+              id="admin-event-list"
+              className="w-full border-collapse text-left"
+            >
               <thead>
                 <tr>
                   {["EVENT", "DATE", "PLACE", "STATUS"].map((label) => (
@@ -240,7 +248,7 @@ export default function EventsManager() {
                 </tr>
               </thead>
               <tbody>
-                {events.map((item) => (
+                {visibleEvents.map((item) => (
                   <tr
                     className="text-xs text-[#737e75] [&>td]:border-t [&>td]:border-[#f0f2f0] [&>td]:px-5 [&>td]:py-[13px] [&>td]:whitespace-nowrap max-[650px]:[&>td]:px-3"
                     key={item._id}
@@ -324,6 +332,14 @@ export default function EventsManager() {
               stories.
             </span>
           </div>
+        )}
+        {!loading && (
+          <ListExpansion
+            total={events.length}
+            expanded={showAllEvents}
+            controls="admin-event-list"
+            onToggle={() => setShowAllEvents((current) => !current)}
+          />
         )}
       </section>
       <section

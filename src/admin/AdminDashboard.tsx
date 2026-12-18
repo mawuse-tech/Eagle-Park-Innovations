@@ -9,11 +9,13 @@ import {
 import Link from "next/link";
 import { apiRequest } from "@/src/lib/api";
 import { getVideoEmbedUrl } from "@/src/news/video";
+import type { Product } from "@/src/shop/products";
 import ArticleContentExtras, {
   type ArticleContentBlock,
 } from "./ArticleContentExtras";
 import EventsManager from "./EventsManager";
 import ShopManager from "./ShopManager";
+import ListExpansion, { adminListPreviewSize } from "./ListExpansion";
 import { confirmAdminDelete, showAdminAlert } from "./alerts";
 
 type Article = {
@@ -78,10 +80,13 @@ export default function AdminDashboard({ name }: { name: string }) {
   const [section, setSection] = useState("news");
   const [articles, setArticles] = useState<Article[]>([]);
   const [eventCount, setEventCount] = useState(0);
+  const [products, setProducts] = useState<Product[]>([]);
+  const isShopOpen = section === "shop";
   const [article, setArticle] = useState<Article>(empty);
   const [editing, setEditing] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All categories");
+  const [showAllArticles, setShowAllArticles] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -123,6 +128,20 @@ export default function AdminDashboard({ name }: { name: string }) {
     return () =>
       window.removeEventListener("epi-events-updated", loadEventCount);
   }, [loadEventCount]);
+  useEffect(() => {
+    if (isShopOpen) return;
+    const controller = new AbortController();
+    void apiRequest<{ products: Product[] }>("/api/admin/products", {
+      signal: controller.signal,
+    })
+      .then(({ products }) => {
+        if (!controller.signal.aborted) setProducts(products);
+      })
+      .catch(() => {
+        /* Shop Management reports its own load errors. */
+      });
+    return () => controller.abort();
+  }, [isShopOpen]);
   const categories = useMemo(
     () => ["All categories", ...new Set(articles.map((item) => item.category))],
     [articles],
@@ -144,6 +163,9 @@ export default function AdminDashboard({ name }: { name: string }) {
         .toLowerCase()
         .includes(query.toLowerCase()),
   );
+  const visibleArticles = showAllArticles
+    ? shown
+    : shown.slice(0, adminListPreviewSize);
   function reset() {
     setArticle({
       ...empty,
@@ -301,6 +323,11 @@ export default function AdminDashboard({ name }: { name: string }) {
                   {eventCount}
                 </span>
               )}
+              {key === "shop" && (
+                <span className="ml-auto grid size-[22px] min-w-[22px] place-items-center rounded-[20px] bg-[#d2e0d5] text-[10px] text-[#34583d] max-[900px]:hidden">
+                  {products.length}
+                </span>
+              )}
             </button>
           ))}
         </nav>
@@ -428,7 +455,10 @@ export default function AdminDashboard({ name }: { name: string }) {
                 </p>
               ) : shown.length ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left">
+                  <table
+                    id="admin-article-list"
+                    className="w-full border-collapse text-left"
+                  >
                     <thead>
                       <tr>
                         {["ARTICLE", "CATEGORY", "STATUS", "LAST UPDATED"].map(
@@ -447,7 +477,7 @@ export default function AdminDashboard({ name }: { name: string }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {shown.map((item) => (
+                      {visibleArticles.map((item) => (
                         <tr
                           className="text-xs text-[#737e75] [&>td]:border-t [&>td]:border-[#f0f2f0] [&>td]:px-5 [&>td]:py-[13px] [&>td]:whitespace-nowrap max-[650px]:[&>td]:px-3"
                           key={item._id || item.id}
@@ -559,6 +589,14 @@ export default function AdminDashboard({ name }: { name: string }) {
                       : "Create your first story to share news and resources with your community."}
                   </span>
                 </div>
+              )}
+              {!loading && (
+                <ListExpansion
+                  total={shown.length}
+                  expanded={showAllArticles}
+                  controls="admin-article-list"
+                  onToggle={() => setShowAllArticles((current) => !current)}
+                />
               )}
             </section>
             <section
@@ -800,7 +838,7 @@ export default function AdminDashboard({ name }: { name: string }) {
         ) : section === "events" ? (
           <EventsManager />
         ) : section === "shop" ? (
-          <ShopManager />
+          <ShopManager products={products} setProducts={setProducts} />
         ) : (
           <div className="flex items-end justify-between gap-5 py-9 max-[650px]:items-start max-[650px]:pt-[26px] max-[650px]:pb-[18px]">
             <div>

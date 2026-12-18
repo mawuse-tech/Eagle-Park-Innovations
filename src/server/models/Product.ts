@@ -10,6 +10,7 @@ import {
 } from "@/src/shop/products";
 
 const specification = { type: String, trim: true, maxlength: 160, default: "" };
+const categories = Object.keys(productCategories);
 const productSchema = new Schema<ProductFields>(
   {
     name: { type: String, required: true, trim: true, maxlength: 160 },
@@ -19,7 +20,7 @@ const productSchema = new Schema<ProductFields>(
     category: {
       type: String,
       required: true,
-      enum: Object.keys(productCategories),
+      enum: categories,
     },
     availability: {
       type: String,
@@ -35,6 +36,20 @@ const productSchema = new Schema<ProductFields>(
   },
   { timestamps: true },
 );
+
+// Refresh the cached model if Next.js reloads an updated category list.
+const cachedProductModel = mongoose.models.EpiProduct as
+  Model<ProductFields> | undefined;
+const cachedCategories =
+  cachedProductModel?.schema.path("category")?.options.enum;
+if (
+  cachedProductModel &&
+  (!Array.isArray(cachedCategories) ||
+    cachedCategories.length !== categories.length ||
+    categories.some((category) => !cachedCategories.includes(category)))
+) {
+  mongoose.deleteModel("EpiProduct");
+}
 
 export const ProductModel =
   (mongoose.models.EpiProduct as Model<ProductFields> | undefined) ??
