@@ -1,5 +1,6 @@
 import "server-only";
 import mongoose, { Schema, type Model } from "mongoose";
+import { formatText, formatTitle } from "@/src/lib/text-format";
 import {
   maxProductPrice,
   productAvailability,
@@ -72,9 +73,9 @@ export function serializeProduct({
 }: ProductFields & { _id: mongoose.Types.ObjectId }): Product {
   return {
     id: String(_id),
-    name,
+    name: formatTitle(name),
     image,
-    description,
+    description: formatText(description ?? ""),
     price,
     category,
     availability,

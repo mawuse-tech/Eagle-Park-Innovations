@@ -1,4 +1,5 @@
 import { HttpError } from "@/src/server/http";
+import { formatText, formatTitle } from "@/src/lib/text-format";
 import {
   isProductImage,
   maxProductPrice,
@@ -10,22 +11,34 @@ import {
 } from "@/src/shop/products";
 
 export function productData(body: Record<string, unknown>): ProductFields {
-  function readText(key: string, label: string, max: number, required = false) {
+  function readText(
+    key: string,
+    label: string,
+    max: number,
+    required = false,
+    format = (text: string) => text.trim(),
+  ) {
     const value = body[key];
     if (value === undefined && !required) return "";
     if (typeof value !== "string" || (required && !value.trim()))
       throw new HttpError(400, `Enter a valid ${label}.`);
-    const trimmed = value.trim();
-    if (trimmed.length > max)
+    const formatted = format(value);
+    if (formatted.length > max)
       throw new HttpError(400, `${label} must be ${max} characters or fewer.`);
-    return trimmed;
+    return formatted;
   }
 
-  const name = readText("name", "product name", 160, true);
+  const name = readText("name", "product name", 160, true, formatTitle);
   const image = readText("image", "product image URL", 1000, true);
   if (!isProductImage(image))
     throw new HttpError(400, "Use an HTTP(S) image URL or a site image path.");
-  const description = readText("description", "description", 10000);
+  const description = readText(
+    "description",
+    "description",
+    10000,
+    false,
+    formatText,
+  );
   const { price, unit, category, availability } = body;
   if (
     typeof price !== "number" ||
